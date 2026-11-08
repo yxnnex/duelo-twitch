@@ -665,11 +665,12 @@ async function responderPregunta(canal, usuario, usuarioLower, consulta) {
 
 // ==========================================
 // RESPUESTA FIJA A "SIX SEVEN" / "67"
-// Solo si el mensaje es SOLO eso (así "tengo 67 años" no la activa). Cooldown por canal.
+// Responde cuando aparece "67" o "six seven" en cualquier parte del mensaje. Cooldown de 1 minuto por canal.
 // ==========================================
 const RESPUESTA_SIXSEVEN = 'mirenme soy ret4r digo sixseven'; // ret4r es el nombre del emote; se cambia acá
-const COOLDOWN_SIXSEVEN = 30 * 1000;
-const SIXSEVEN = /^(?:(?:six[ -]?seven|6 ?7)[\s!?.,]*)+$/; // six seven, sixseven, 67, 67 67, 6767
+const COOLDOWN_SIXSEVEN = 60 * 1000; // 1 minuto por canal
+// six seven, sixseven, six-seven, 67, 6767, y también dentro de frases ("tengo 67 años"). No 670, 167 ni 67kg.
+const SIXSEVEN = /(?<![a-z0-9])(?:six[ -]?seven|(?:67)+)(?![a-z0-9])/;
 
 const esSixSeven = (textoNorm) => SIXSEVEN.test(textoNorm);
 
@@ -816,13 +817,10 @@ client.on('message', async (target, context, message, self) => {
     }
 
 
-    // "six seven" / "67": respuesta fija
-    if (esSixSeven(textoNorm)) {
-      if (Date.now() - (est.ultimoSixSeven || 0) >= COOLDOWN_SIXSEVEN) {
-        est.ultimoSixSeven = Date.now();
-        decir(target, RESPUESTA_SIXSEVEN);
-      }
-      return;
+    // "six seven" / "67": respuesta fija. Sin return: el mensaje sigue su curso normal con los demás comandos.
+    if (esSixSeven(textoNorm) && Date.now() - (est.ultimoSixSeven || 0) >= COOLDOWN_SIXSEVEN) {
+      est.ultimoSixSeven = Date.now();
+      decir(target, RESPUESTA_SIXSEVEN);
     }
 
     const cmdFutbol = COMANDOS_FUTBOL[textoNorm];
@@ -904,7 +902,7 @@ client.on('raided', async (canal, raider, viewers) => {
 // ==========================================
 const app = express();
 
-const VERSION = 'v23-2026-11-08';
+const VERSION = 'v24-2026-11-08';
 
 app.get('/', (req, res) => {
   res.status(200).send('S2kyli Bot está activo 24/7 🚀');
