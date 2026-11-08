@@ -664,6 +664,40 @@ async function responderPregunta(canal, usuario, usuarioLower, consulta) {
 }
 
 // ==========================================
+// RESPUESTA FIJA A "SIX SEVEN" / "67"
+// Solo si el mensaje es SOLO eso (así "tengo 67 años" no la activa). Cooldown por canal.
+// ==========================================
+const RESPUESTA_SIXSEVEN = 'mirenme soy ret4r digo sixseven'; // ret4r es el nombre del emote; se cambia acá
+const COOLDOWN_SIXSEVEN = 30 * 1000;
+const SIXSEVEN = /^(?:(?:six[ -]?seven|6 ?7)[\s!?.,]*)+$/; // six seven, sixseven, 67, 67 67, 6767
+
+const esSixSeven = (textoNorm) => SIXSEVEN.test(textoNorm);
+
+// ==========================================
+// FRASE AUTOMÁTICA CADA 1 HORA (solo con el canal en vivo)
+// ==========================================
+const FRASE_CADA_HORA = 'gatitoAferradoAlaIlusionDeQueAlgunDiaAlguienledigabuenasnochestkmereslomejor';
+const CANALES_FRASE_HORA = ['s2yone']; // agregá 'vladsuo' si la querés también ahí
+const INTERVALO_FRASE_HORA = 60 * 60 * 1000;
+
+async function fraseCadaHora() {
+  for (const canal of CANALES_FRASE_HORA) {
+    try {
+      if (!(await canalEnVivo(canal))) {
+        console.log(`[HORA] #${canal}: offline, no se envía nada`);
+        continue;
+      }
+      await decir(`#${canal}`, FRASE_CADA_HORA);
+      console.log(`[HORA] #${canal}: en vivo, se envió la frase de cada hora`);
+    } catch (e) {
+      console.error(`[HORA] Error en #${canal}:`, e.message);
+    }
+  }
+}
+
+setInterval(fraseCadaHora, INTERVALO_FRASE_HORA);
+
+// ==========================================
 // DETECTOR DE MENSAJES
 // ==========================================
 client.on('message', async (target, context, message, self) => {
@@ -782,6 +816,15 @@ client.on('message', async (target, context, message, self) => {
     }
 
 
+    // "six seven" / "67": respuesta fija
+    if (esSixSeven(textoNorm)) {
+      if (Date.now() - (est.ultimoSixSeven || 0) >= COOLDOWN_SIXSEVEN) {
+        est.ultimoSixSeven = Date.now();
+        decir(target, RESPUESTA_SIXSEVEN);
+      }
+      return;
+    }
+
     const cmdFutbol = COMANDOS_FUTBOL[textoNorm];
     if (cmdFutbol) {
       const titular = await buscarNoticiaFutbol(cmdFutbol.query);
@@ -861,7 +904,7 @@ client.on('raided', async (canal, raider, viewers) => {
 // ==========================================
 const app = express();
 
-const VERSION = 'v21-2026-11-04';
+const VERSION = 'v23-2026-11-08';
 
 app.get('/', (req, res) => {
   res.status(200).send('S2kyli Bot está activo 24/7 🚀');
