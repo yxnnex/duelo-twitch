@@ -699,6 +699,25 @@ async function fraseCadaHora() {
 setInterval(fraseCadaHora, INTERVALO_FRASE_HORA);
 
 // ==========================================
+// RACHA DE !lechazo / !garche EN #vladsuo
+// Si 5 mensajes seguidos son de esos comandos, el bot avisa una sola vez por racha.
+// Cualquier otro mensaje del chat corta la racha (los mensajes de bots no cuentan).
+// ==========================================
+const RACHA_MAXIMA = 5;
+const FRASE_RACHA = 'perdon a los que estan leyendo el chat en este momento, estamos pensando lo mismo dzup';
+const COMANDOS_RACHA = /^!(?:lechazo|garche)(?:\s|$)/;
+
+// Devuelve true justo cuando la racha llega a RACHA_MAXIMA
+function registrarRacha(est, text) {
+  if (!COMANDOS_RACHA.test(text)) {
+    est.racha = 0;
+    return false;
+  }
+  est.racha = (est.racha || 0) + 1;
+  return est.racha === RACHA_MAXIMA;
+}
+
+// ==========================================
 // DETECTOR DE MENSAJES
 // ==========================================
 client.on('message', async (target, context, message, self) => {
@@ -714,6 +733,11 @@ client.on('message', async (target, context, message, self) => {
     const est = estadoDe(target);
 
     console.log(`[CHAT] (${target}) ${usuario}: ${text}`);
+
+    // Racha de !lechazo / !garche (solo en vladsuo)
+    if (target.toLowerCase() === '#vladsuo' && registrarRacha(est, text)) {
+      decir(target, FRASE_RACHA);
+    }
 
     if (usernameLower === 's2yone' && text.includes('chau bb')) {
       decir(target, `@${usuario} adios, buenas noches eres lo mejor tkm (eso deberia decirte @vladsuo)`);
@@ -902,7 +926,7 @@ client.on('raided', async (canal, raider, viewers) => {
 // ==========================================
 const app = express();
 
-const VERSION = 'v24-2026-11-08';
+const VERSION = 'v25-2026-11-08';
 
 app.get('/', (req, res) => {
   res.status(200).send('S2kyli Bot está activo 24/7 🚀');
