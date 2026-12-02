@@ -718,6 +718,25 @@ function registrarRacha(est, text) {
 }
 
 // ==========================================
+// RESPUESTA SOBRE AUREA (aurea.gg)
+// Responde cuando alguien pregunta qué es / para qué sirve Aurea. Menciona a la persona.
+// Cooldown de 30 segundos por canal. El texto se cambia acá.
+// ==========================================
+const COOLDOWN_AUREA = 30 * 1000;
+const LINK_AUREA = 'https://aurea.gg/c/vladsuo_67';
+const respuestaAurea = (u) =>
+  `@${u} Aurea es una página donde te unís, linkeás tu cuenta de LoL/Twitch y te genera clips de tus plays automáticamente. ` +
+  `vladsuo te invita a unirte a su comunidad mientras dure el SOLOBOOM para compartir tus clips y participar por premios, ` +
+  `¡tenemos que ser la comunidad más picada! ${LINK_AUREA}`;
+
+const REGEX_AUREA = /(?<![a-z0-9])aurea(?:\.gg)?(?![a-z0-9])/;
+const REGEX_PREGUNTA_AUREA = /(?<![a-z0-9])(?:(?:que|q|qe)\s+(?:es|son|era|onda|hace|hay)|para\s+(?:que|q)|de\s+que\s+(?:trata|va)|como\s+(?:funciona|se\s+usa|me\s+uno|entro|participo|es))(?![a-z0-9])/;
+
+function esPreguntaAurea(textoNorm) {
+  return REGEX_AUREA.test(textoNorm) && REGEX_PREGUNTA_AUREA.test(textoNorm);
+}
+
+// ==========================================
 // DETECTOR DE MENSAJES
 // ==========================================
 client.on('message', async (target, context, message, self) => {
@@ -845,6 +864,15 @@ client.on('message', async (target, context, message, self) => {
     if (esSixSeven(textoNorm) && Date.now() - (est.ultimoSixSeven || 0) >= COOLDOWN_SIXSEVEN) {
       est.ultimoSixSeven = Date.now();
       decir(target, RESPUESTA_SIXSEVEN);
+    }
+
+    // Pregunta sobre Aurea (aurea.gg): va antes de las preguntas a Wikipedia para que no la agarren ellas
+    if (esPreguntaAurea(textoNorm)) {
+      if (Date.now() - (est.ultimoAurea || 0) >= COOLDOWN_AUREA) {
+        est.ultimoAurea = Date.now();
+        decir(target, respuestaAurea(usuario));
+      }
+      return;
     }
 
     const cmdFutbol = COMANDOS_FUTBOL[textoNorm];
