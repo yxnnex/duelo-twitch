@@ -86,10 +86,13 @@ async function pedirTexto(url, ms = 8000) {
 const TOKEN_API = OAUTH_TOKEN.replace(/^oauth:/, '');
 const idsCache = new Map();
 
-async function helix(ruta, metodo = 'GET') {
+async function helix(ruta, metodo = 'GET', cuerpo) {
+  const headers = { 'Client-Id': CLIENT_ID, Authorization: `Bearer ${TOKEN_API}` };
+  if (cuerpo) headers['Content-Type'] = 'application/json';
   const res = await fetch(`https://api.twitch.tv/helix${ruta}`, {
     method: metodo,
-    headers: { 'Client-Id': CLIENT_ID, Authorization: `Bearer ${TOKEN_API}` },
+    headers,
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     signal: AbortSignal.timeout(8000)
   });
   if (!res.ok) {
@@ -120,6 +123,23 @@ async function hacerShoutout(canal, raider) {
   await helix(
     `/chat/shoutouts?from_broadcaster_id=${desde}&to_broadcaster_id=${hacia}&moderator_id=${moderador}`,
     'POST'
+  );
+}
+
+// ==========================================
+// "!ban" (estilo !vanish): quien lo escribe se gana un timeout de 5 segundos (broma)
+// Necesita: s2kyli moderador en el canal y token con el permiso moderator:manage:banned_users
+// ==========================================
+const SEGUNDOS_TIMEOUT_BROMA = 5;
+const REGEX_BAN_BROMA = /^!ban(?:\s.*)?$/;
+const ultimoBanBroma = new Map();
+
+async function timeoutDeBroma(context) {
+  const idMod = await idDeUsuario(USERNAME);
+  await helix(
+    `/moderation/bans?broadcaster_id=${context['room-id']}&moderator_id=${idMod}`,
+    'POST',
+    { data: { user_id: context['user-id'], duration: SEGUNDOS_TIMEOUT_BROMA, reason: 'Escribió !ban (broma)' } }
   );
 }
 
@@ -864,6 +884,25 @@ client.on('message', async (target, context, message, self) => {
     if (esSixSeven(textoNorm) && Date.now() - (est.ultimoSixSeven || 0) >= COOLDOWN_SIXSEVEN) {
       est.ultimoSixSeven = Date.now();
       decir(target, RESPUESTA_SIXSEVEN);
+    }
+
+    // !ban (estilo !vanish) -> timeout de 5 segundos para quien lo escribe
+    if (REGEX_BAN_BROMA.test(textoNorm)) {
+      // Mods y streamer usan !ban en serio con otros bots: se los ignora
+      const esMod = context.mod === true || Boolean(context.badges && context.badges.broadcaster === '1');
+      if (esMod) return;
+
+      const clave = `${target}:${context['user-id']}`;
+      if (Date.now() - (ultimoBanBroma.get(clave) || 0) < 10000) return;
+      ultimoBanBroma.set(clave, Date.now());
+
+      try {
+        await timeoutDeBroma(context);
+        decir(target, `@${usuario} escribió !ban y se ganó ${SEGUNDOS_TIMEOUT_BROMA} segundos de penitencia`);
+      } catch (e) {
+        console.error('Error en timeout de !ban:', e.message || e);
+      }
+      return;
     }
 
     // Pregunta sobre Aurea (aurea.gg): va antes de las preguntas a Wikipedia para que no la agarren ellas
