@@ -134,14 +134,23 @@ const SEGUNDOS_TIMEOUT_BROMA = 5;
 const REGEX_BAN_BROMA = /^!ban(?:\s.*)?$/;
 const ultimoBanBroma = new Map();
 
-async function timeoutDeBroma(context) {
+async function timeoutDeBroma(context, segundos = SEGUNDOS_TIMEOUT_BROMA, motivo = 'Escribió !ban (broma)') {
   const idMod = await idDeUsuario(USERNAME);
   await helix(
     `/moderation/bans?broadcaster_id=${context['room-id']}&moderator_id=${idMod}`,
     'POST',
-    { data: { user_id: context['user-id'], duration: SEGUNDOS_TIMEOUT_BROMA, reason: 'Escribió !ban (broma)' } }
+    { data: { user_id: context['user-id'], duration: segundos, reason: motivo } }
   );
 }
+
+// ==========================================
+// REGLA DE VLADSUO: "no decir powerspike" -> timeout a quien la diga (solo en su canal)
+// Detecta powerspike, power spike, powespike, powerspikes, etc. Se cambia el tiempo acá.
+// ==========================================
+const CANAL_REGLA_POWERSPIKE = '#vladsuo';
+const SEGUNDOS_TIMEOUT_POWERSPIKE = 30;
+const REGEX_POWERSPIKE = /(?<![a-z])pow(?:e|er)?\s*spike/;
+const ultimoPowerspike = new Map();
 
 // ==========================================
 // ESTADÍSTICAS DE DUELOS
@@ -750,13 +759,10 @@ const respuestaAurea = (u) =>
   `¡tenemos que ser la comunidad más picada! ${LINK_AUREA}`;
 
 const REGEX_AUREA = /(?<![a-z0-9])aurea(?:\.gg)?(?![a-z0-9])/;
-const REGEX_PREGUNTA_AUREA = /(?<![a-z0-9])(?:(?:que|q|qe)\s+(?:es|son|era|hace|hay)|para\s+(?:que|q)|de\s+que\s+(?:trata|va)|como\s+(?:funciona|se\s+usa|me\s+uno|entro|participo|es))(?![a-z0-9])/;
-
-// Si el mensaje habla de un reclamo / soporte / su caso en el server de Aurea, NO es una pregunta de "qué es"
-const REGEX_SOPORTE_AUREA = /(?<![a-z0-9])(?:server|servidor|caso|casos|ignor\w*|soporte|ticket|reclam\w*|ayuda|problema|bug|error|no\s+me\s+(?:responden|contestan|dan|llega)|nadie\s+me|me\s+(?:banearon|sacaron|bloquearon)|premio\s+que|no\s+me\s+(?:aparece|carga|funciona))(?![a-z0-9])/;
+const REGEX_PREGUNTA_AUREA = /(?<![a-z0-9])(?:(?:que|q|qe)\s+(?:es|son|era|onda|hace|hay)|para\s+(?:que|q)|de\s+que\s+(?:trata|va)|como\s+(?:funciona|se\s+usa|me\s+uno|entro|participo|es))(?![a-z0-9])/;
 
 function esPreguntaAurea(textoNorm) {
-  return REGEX_AUREA.test(textoNorm) && REGEX_PREGUNTA_AUREA.test(textoNorm) && !REGEX_SOPORTE_AUREA.test(textoNorm);
+  return REGEX_AUREA.test(textoNorm) && REGEX_PREGUNTA_AUREA.test(textoNorm);
 }
 
 // ==========================================
@@ -887,6 +893,24 @@ client.on('message', async (target, context, message, self) => {
     if (esSixSeven(textoNorm) && Date.now() - (est.ultimoSixSeven || 0) >= COOLDOWN_SIXSEVEN) {
       est.ultimoSixSeven = Date.now();
       decir(target, RESPUESTA_SIXSEVEN);
+    }
+
+    // Regla de vladsuo: decir "powerspike" = timeout
+    if (target.toLowerCase() === CANAL_REGLA_POWERSPIKE && REGEX_POWERSPIKE.test(textoNorm)) {
+      const esModPs = context.mod === true || Boolean(context.badges && context.badges.broadcaster === '1');
+      if (!esModPs) {
+        const clavePs = `${target}:${context['user-id']}`;
+        if (Date.now() - (ultimoPowerspike.get(clavePs) || 0) >= 10000) {
+          ultimoPowerspike.set(clavePs, Date.now());
+          try {
+            await timeoutDeBroma(context, SEGUNDOS_TIMEOUT_POWERSPIKE, 'Dijo la palabra prohibida (powerspike)');
+            decir(target, `@${usuario} dijo la palabra prohibida y se ganó ${SEGUNDOS_TIMEOUT_POWERSPIKE} segundos de silencio`);
+          } catch (e) {
+            console.error('Error en timeout de powerspike:', e.message || e);
+          }
+        }
+      }
+      return;
     }
 
     // !ban (estilo !vanish) -> timeout de 5 segundos para quien lo escribe
