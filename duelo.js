@@ -904,7 +904,7 @@ client.on('message', async (target, context, message, self) => {
           ultimoPowerspike.set(clavePs, Date.now());
           try {
             await timeoutDeBroma(context, SEGUNDOS_TIMEOUT_POWERSPIKE, 'Dijo la palabra prohibida (powerspike)');
-            decir(target, `@${usuario} dijo la palabra prohibida y se ganó ${SEGUNDOS_TIMEOUT_POWERSPIKE} segundos de silencio`);
+            decir(target, `@${usuario} !reglas`);
           } catch (e) {
             console.error('Error en timeout de powerspike:', e.message || e);
           }
