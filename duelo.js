@@ -750,10 +750,13 @@ const respuestaAurea = (u) =>
   `¡tenemos que ser la comunidad más picada! ${LINK_AUREA}`;
 
 const REGEX_AUREA = /(?<![a-z0-9])aurea(?:\.gg)?(?![a-z0-9])/;
-const REGEX_PREGUNTA_AUREA = /(?<![a-z0-9])(?:(?:que|q|qe)\s+(?:es|son|era|onda|hace|hay)|para\s+(?:que|q)|de\s+que\s+(?:trata|va)|como\s+(?:funciona|se\s+usa|me\s+uno|entro|participo|es))(?![a-z0-9])/;
+const REGEX_PREGUNTA_AUREA = /(?<![a-z0-9])(?:(?:que|q|qe)\s+(?:es|son|era|hace|hay)|para\s+(?:que|q)|de\s+que\s+(?:trata|va)|como\s+(?:funciona|se\s+usa|me\s+uno|entro|participo|es))(?![a-z0-9])/;
+
+// Si el mensaje habla de un reclamo / soporte / su caso en el server de Aurea, NO es una pregunta de "qué es"
+const REGEX_SOPORTE_AUREA = /(?<![a-z0-9])(?:server|servidor|caso|casos|ignor\w*|soporte|ticket|reclam\w*|ayuda|problema|bug|error|no\s+me\s+(?:responden|contestan|dan|llega)|nadie\s+me|me\s+(?:banearon|sacaron|bloquearon)|premio\s+que|no\s+me\s+(?:aparece|carga|funciona))(?![a-z0-9])/;
 
 function esPreguntaAurea(textoNorm) {
-  return REGEX_AUREA.test(textoNorm) && REGEX_PREGUNTA_AUREA.test(textoNorm);
+  return REGEX_AUREA.test(textoNorm) && REGEX_PREGUNTA_AUREA.test(textoNorm) && !REGEX_SOPORTE_AUREA.test(textoNorm);
 }
 
 // ==========================================
